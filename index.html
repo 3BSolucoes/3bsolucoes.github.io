@@ -461,7 +461,8 @@ $("grid").addEventListener("click",async e=>{const b=e.target.closest("button.sh
   shareItem(d)});
 $("grid").addEventListener("click",e=>{const b=e.target.closest("button.quote");if(!b)return;const d=D[+b.dataset.id-1];if(d)pedirOrcamento(d)});
 /* Abrir direto no modelo quando o link vier com #m<código> */
-function goHash(){const m=/^#m(\d+)$/.exec(location.hash);if(!m)return;const d=D[+m[1]-1];if(!d)return;
+function goHash(){const mc=/^#cat=(.+)$/.exec(location.hash);if(mc){let nm="";try{nm=decodeURIComponent(mc[1])}catch(e){nm=mc[1]}const c=catList.find(x=>norm(x)===norm(nm));if(c){sel=null;selCats.clear();selCats.add(c);saveCats();try{localStorage.removeItem("cat3d")}catch(e){};$("nov").checked=false;$("foto").checked=false;$("preco").checked=false;$("linha").checked=false;$("q").value="";chips();render();window.scrollTo(0,0)}return}
+  const m=/^#m(\d+)$/.exec(location.hash);if(!m)return;const d=D[+m[1]-1];if(!d)return;
   sel=null;selCats.clear();try{localStorage.removeItem("cat3d");localStorage.removeItem("cat3d_cats")}catch(e){};$("nov").checked=false;$("foto").checked=false;$("preco").checked=false;$("linha").checked=false;
   $("q").value="#"+d.id;chips();render();const el=$("m"+d.id);if(el){el.classList.add("hl");el.scrollIntoView({block:"center"})}}
 goHash();window.addEventListener("hashchange",goHash);
