@@ -746,6 +746,7 @@ if(PUBLIC&&!local){(async()=>{try{
   const B="https://ynxjuziprxtvbupnyvgr.supabase.co/rest/v1/catalogo_publico?select=",H={headers:{apikey:"sb_publishable_jQoOUi-DDrvMxJbPy96Dog_NIY6zJna"}};
   const pega=async c=>{let all=[];for(let o=0;;o+=1000){const r=await fetch(B+c+"&order=id&limit=1000&offset="+o,H);if(!r.ok)return o?all:null;const j=await r.json();if(!Array.isArray(j))return null;all=all.concat(j);if(j.length<1000)return all}};
   try{const ex=await pega("id,nome,categoria,altura,largura,comprimento,profundidade,novidade&id=gt."+D.length);if(ex&&ex.length&&addExtras(ex)){try{chips()}catch(e){}}}catch(e){}
+  try{const r=await fetch("https://ynxjuziprxtvbupnyvgr.supabase.co/rest/v1/catalogo_removidos?select=id&limit=1000",H);if(r.ok){const j=await r.json();if(Array.isArray(j)&&j.length){j.forEach(x=>{if(D[x.id-1])D[x.id-1].rm=1});recount();try{chips()}catch(e){}}}}catch(e){}
   let rows=await pega("id,nome,preco,preco_desc,alt,descricao,midias,capa,vars");
   if(!rows)rows=await pega("id,nome,preco,preco_desc,alt,descricao,midias,capa");
   if(!rows)rows=await pega("id,preco,preco_desc,alt");
