@@ -395,8 +395,16 @@ const norm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 const idxK=d=>{d.k=norm([d.n,d.c,d.o,d.g,d.x,d.h,d.lw,d.cp,d.pf,d.v,d.ob,d.dsc].filter(Boolean).join(" ").replace(/[_+]/g," "))};
 D.forEach((d,i)=>{d.id=i+1;idxK(d)});
 function renomeia(d,nome){nome=(nome||"").trim();if(!d.n0)d.n0=d.n;const alvo=nome||d.n0;if(alvo!==d.n){d.n=alvo;idxK(d)}}
-const NV=D.filter(d=>!d.rm).length;const cats={};D.forEach(d=>{if(!d.rm)cats[d.c]=(cats[d.c]||0)+1});
+let NV=D.filter(d=>!d.rm).length;const cats={};D.forEach(d=>{if(!d.rm)cats[d.c]=(cats[d.c]||0)+1});
 const catList=Object.keys(cats).sort((a,b)=>a==="Outros"?1:b==="Outros"?-1:a.localeCompare(b,"pt-BR",{sensitivity:"base"}));
+function recount(){NV=D.filter(d=>!d.rm).length;for(const k in cats)delete cats[k];D.forEach(d=>{if(!d.rm)cats[d.c]=(cats[d.c]||0)+1});catList.length=0;Object.keys(cats).sort((a,b)=>a==="Outros"?1:b==="Outros"?-1:a.localeCompare(b,"pt-BR",{sensitivity:"base"})).forEach(k=>catList.push(k))}
+/* Produtos criados direto no sistema (tabela modelos, código acima do último item fixo do catálogo) */
+function addExtras(rows){let n=0;(rows||[]).slice().sort((a,b)=>a.id-b.id).forEach(r=>{if(!r||r.id<=D.length)return;
+  while(D.length<r.id-1){const g={n:"(removido)",c:"Outros",o:"",x:"",p:"",rm:1,id:D.length+1,k:""};D.push(g)}
+  const d={n:r.nome||"Sem nome",c:r.categoria||"Outros",g:r.canal||"Impressões 3B",o:r.arquivo_original||"",x:"",p:"",ex:1};
+  if(r.altura)d.h=r.altura;if(r.largura)d.lw=r.largura;if(r.comprimento)d.cp=r.comprimento;if(r.profundidade)d.pf=r.profundidade;if(r.novidade)d.new=1;if(r.produto_linha)d.pl=1;if(r.ativo===false)d.rm=1;
+  d.id=D.length+1;idxK(d);D.push(d);n++});
+  if(n)recount();return n}
 let sel=null;
 try{sel=localStorage.getItem("cat3d")||null;if(sel&&!cats[sel])sel=null}catch(e){}
 const PUBLIC=!IS_GESTAO;let selCats=new Set();
@@ -429,7 +437,7 @@ function render(){
     const img=(cv?`<img loading="lazy" alt="${esc(d.n)}" src="${esc(cv.th||cv.u)}">`:X.orig?`<img loading="lazy" alt="${esc(d.n)}" src="${TH(d)}">`:`<span class="none">sem foto</span>`)+(d.an&&nG<=1?`<span class="nmid">▶ animado</span>`:"")+(nG>1?`<span class="nmid">${(d.an||X.md.some(m=>m.tipo==="video"))?"▶ ":""}${nG} mídias</span>`:"");
     el._d=d;
     const href=d.p.replace(/\\/g,"/").split("/").map(encodeURIComponent).join("/")+"/";
-    el.innerHTML=`<div class="thumb">${img}${d.new?`<span class="tag new corner">Novo</span>`:""}</div><div class="info"><div class="name">${esc(d.n)} <span class="code">#${d.id}</span></div><div class="cat">${esc(d.c)}${d.pl&&!PUBLIC?` <span class="linha">Produto de linha</span>`:""}</div>${(P=precosDe(d),d.h||d.lw||d.cp||d.pf||P.v)?`<div class="specs">${d.h?`<span>Altura: <b>${esc(d.h)}</b></span>`:""}${d.lw?`<span>Largura: <b>${esc(d.lw)}</b></span>`:""}${d.cp?`<span>Comprimento: <b>${esc(d.cp)}</b></span>`:""}${d.pf?`<span>Profundidade: <b>${esc(d.pf)}</b></span>`:""}${P.v?`<span class="price">${esc(P.v)}</span>`:""}${P.va.map(a=>`<span class="price alt">${esc(a)}</span>`).join("")}</div>`:""}${X.desc?`<div class="obs">${esc(X.desc)}</div>`:""}${d.o?`<div class="orig" title="Arquivo original">${esc(d.o)}</div>`:""}<div class="foot">${d.x&&!PUBLIC?d.x.split(",").map(x=>`<span class="tag">.${x}</span>`).join(""):""}${d.w?`<span class="tag warn">${esc(d.w)}</span>`:""}${costHtml(d)}${PUBLIC?`<button type="button" class="quote" data-id="${d.id}" aria-label="Pedir ${esc(d.n)}">Pedir</button>`:`<button type="button" class="share" data-id="${d.id}" aria-label="Compartilhar ${esc(d.n)}">Compartilhar</button>`}${local?`<a class="open" href="${href}">Abrir pasta</a>`:owner?(MOBILE?`<button type="button" class="share path" data-id="${d.id}">Copiar caminho</button>`:`<a class="share open3d" target="_blank" rel="noopener" href="abrir3d://${encodeURIComponent(d.p)}" title="Abre a pasta no Explorador (precisa do abrir3d instalado no PC)">Abrir pasta</a><button type="button" class="share path" data-id="${d.id}" title="Copiar caminho">⧉</button>`):""}</div></div>`;
+    el.innerHTML=`<div class="thumb">${img}${d.new?`<span class="tag new corner">Novo</span>`:""}</div><div class="info"><div class="name">${esc(d.n)} <span class="code">#${d.id}</span></div><div class="cat">${esc(d.c)}${d.pl&&!PUBLIC?` <span class="linha">Produto de linha</span>`:""}</div>${(P=precosDe(d),d.h||d.lw||d.cp||d.pf||P.v)?`<div class="specs">${d.h?`<span>Altura: <b>${esc(d.h)}</b></span>`:""}${d.lw?`<span>Largura: <b>${esc(d.lw)}</b></span>`:""}${d.cp?`<span>Comprimento: <b>${esc(d.cp)}</b></span>`:""}${d.pf?`<span>Profundidade: <b>${esc(d.pf)}</b></span>`:""}${P.v?`<span class="price">${esc(P.v)}</span>`:""}${P.va.map(a=>`<span class="price alt">${esc(a)}</span>`).join("")}</div>`:""}${X.desc?`<div class="obs">${esc(X.desc)}</div>`:""}${d.o?`<div class="orig" title="Arquivo original">${esc(d.o)}</div>`:""}<div class="foot">${d.x&&!PUBLIC?d.x.split(",").map(x=>`<span class="tag">.${x}</span>`).join(""):""}${d.w?`<span class="tag warn">${esc(d.w)}</span>`:""}${costHtml(d)}${PUBLIC?`<button type="button" class="quote" data-id="${d.id}" aria-label="Pedir ${esc(d.n)}">Pedir</button>`:`<button type="button" class="share" data-id="${d.id}" aria-label="Compartilhar ${esc(d.n)}">Compartilhar</button>`}${local?`<a class="open" href="${href}">Abrir pasta</a>`:owner&&d.p?(MOBILE?`<button type="button" class="share path" data-id="${d.id}">Copiar caminho</button>`:`<a class="share open3d" target="_blank" rel="noopener" href="abrir3d://${encodeURIComponent(d.p)}" title="Abre a pasta no Explorador (precisa do abrir3d instalado no PC)">Abrir pasta</a><button type="button" class="share path" data-id="${d.id}" title="Copiar caminho">⧉</button>`):""}</div></div>`;
     el.id="m"+d.id;
     frag.appendChild(el);
   }
@@ -737,6 +745,7 @@ function linhasPreco(vs){const L=[];(vs||[]).forEach(v=>{if(!v)return;const lab=
 if(PUBLIC&&!local){(async()=>{try{
   const B="https://ynxjuziprxtvbupnyvgr.supabase.co/rest/v1/catalogo_publico?select=",H={headers:{apikey:"sb_publishable_jQoOUi-DDrvMxJbPy96Dog_NIY6zJna"}};
   const pega=async c=>{let all=[];for(let o=0;;o+=1000){const r=await fetch(B+c+"&order=id&limit=1000&offset="+o,H);if(!r.ok)return o?all:null;const j=await r.json();if(!Array.isArray(j))return null;all=all.concat(j);if(j.length<1000)return all}};
+  try{const ex=await pega("id,nome,categoria,altura,largura,comprimento,profundidade,novidade&id=gt."+D.length);if(ex&&ex.length&&addExtras(ex)){try{chips()}catch(e){}}}catch(e){}
   let rows=await pega("id,nome,preco,preco_desc,alt,descricao,midias,capa,vars");
   if(!rows)rows=await pega("id,nome,preco,preco_desc,alt,descricao,midias,capa");
   if(!rows)rows=await pega("id,preco,preco_desc,alt");
