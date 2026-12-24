@@ -264,6 +264,26 @@ body.gestao{margin:0}
   .pgrid .c3,.pgrid .c4{grid-column:span 2}
   .pcalc{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* ===== Coleções (clientes) ===== */
+#colArea[hidden]{display:none}
+.colstrip{padding-top:14px}
+.colstrip h2{font-family:var(--display);font-size:20px;margin:0 0 8px}
+.colrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}
+.colc{flex:none;display:flex;align-items:center;gap:10px;width:250px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;cursor:pointer}
+.colc:hover{border-color:var(--accent)}
+.colc img,.colc i{width:84px;height:63px;object-fit:cover;border-radius:8px;background:var(--thumb-bg);flex:none}
+.colc span{display:flex;flex-direction:column;min-width:0}
+.colc b{font-weight:600;font-size:15px;line-height:1.25}
+.colc small{color:var(--muted);font-size:12.5px}
+.colbanner{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:10px 14px;margin:14px 0 4px}
+.colbanner img,.colbanner i{width:72px;height:54px;object-fit:cover;border-radius:8px;background:var(--thumb-bg);flex:none}
+.colbanner .cbt{display:flex;flex-direction:column;flex:1 1 200px;min-width:0}
+.colbanner .cbt span{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.colbanner .cbt b{font-family:var(--display);font-size:20px;line-height:1.2}
+.colbanner .cbt small{color:var(--muted)}
+.colbanner .cbb{display:flex;gap:8px;flex-wrap:wrap}
+.colbanner button{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+.colbanner button:hover{border-color:var(--accent)}
 /* ===== Dashboard de vendas ===== */
 .dtools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:16px}
 .seg{display:inline-flex;flex-wrap:wrap;background:var(--chip);border-radius:10px;padding:3px;gap:2px}
@@ -364,6 +384,7 @@ button.quote:hover{filter:brightness(1.08)}
   <div class="chips" id="chips" role="toolbar" aria-label="Categorias"></div>
 </div></div>
 <main class="wrap">
+  <div id="colArea" hidden></div>
   <div class="meta"><span id="count"></span><span id="hint"></span></div>
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty" hidden>Nenhum modelo encontrado. Tente outra palavra ou limpe o filtro de categoria.</div>
@@ -407,6 +428,7 @@ function addExtras(rows){let n=0;(rows||[]).slice().sort((a,b)=>a.id-b.id).forEa
   if(n)recount();return n}
 let sel=null;
 try{sel=localStorage.getItem("cat3d")||null;if(sel&&!cats[sel])sel=null}catch(e){}
+var colSel=null,colPend=null,COLP={list:[],ok:false};
 const PUBLIC=!IS_GESTAO;let selCats=new Set();
 try{{sel=null;(JSON.parse(localStorage.getItem("cat3d_cats")||"[]")||[]).forEach(c=>{if(cats[c])selCats.add(c)})}}catch(e){}
 const $=id=>document.getElementById(id);
@@ -424,7 +446,8 @@ const esc=s=>s.replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&qu
 function render(){
   const terms=norm($("q").value.trim()).split(/\s+/).filter(Boolean);
   const nov=$("nov").checked,foto=$("foto").checked,preco=$("preco").checked,linha=$("linha").checked,ord=$("ord").value;
-  let r=D.filter(d=>!d.rm&&(!sel||d.c===sel)&&(!selCats.size||selCats.has(d.c))&&(!nov||d.new)&&(!foto||hasFoto(d))&&(!preco||precosDe(d).v)&&(!linha||d.pl)&&costFilter(d)&&terms.every(t=>/^#\d+$/.test(t)?d.id===+t.slice(1):d.k.includes(t)));
+  const colSet=PUBLIC?updColArea():null;
+  let r=D.filter(d=>!d.rm&&(!colSet||colSet.has(d.id))&&(!sel||d.c===sel)&&(!selCats.size||selCats.has(d.c))&&(!nov||d.new)&&(!foto||hasFoto(d))&&(!preco||precosDe(d).v)&&(!linha||d.pl)&&costFilter(d)&&terms.every(t=>/^#\d+$/.test(t)?d.id===+t.slice(1):d.k.includes(t)));
   r=ord==="az"?r.sort((a,b)=>a.n.localeCompare(b.n,"pt")):r.sort((a,b)=>a.c.localeCompare(b.c,"pt")||a.n.localeCompare(b.n,"pt"));
   {const com=r.filter(d=>precosDe(d).v);if(com.length)r=com.concat(r.filter(d=>!precosDe(d).v))}
   $("count").textContent=PUBLIC?(r.length?(selCats.size||terms.length||nov||foto||preco?`${r.length} ${r.length===1?"item encontrado":"itens encontrados"}`:""):""):`${r.length} de ${NV} modelos`;
@@ -469,7 +492,8 @@ $("grid").addEventListener("click",async e=>{const b=e.target.closest("button.sh
   shareItem(d)});
 $("grid").addEventListener("click",e=>{const b=e.target.closest("button.quote");if(!b)return;const d=D[+b.dataset.id-1];if(d)pedirOrcamento(d)});
 /* Abrir direto no modelo quando o link vier com #m<código> */
-function goHash(){const mc=/^#cat=(.+)$/.exec(location.hash);if(mc){let nm="";try{nm=decodeURIComponent(mc[1])}catch(e){nm=mc[1]}const c=catList.find(x=>norm(x)===norm(nm));if(c){sel=null;selCats.clear();selCats.add(c);saveCats();try{localStorage.removeItem("cat3d")}catch(e){};$("nov").checked=false;$("foto").checked=false;$("preco").checked=false;$("linha").checked=false;$("q").value="";chips();render();window.scrollTo(0,0)}return}
+function goHash(){const mcl=/^#col=(.+)$/.exec(location.hash);if(mcl){try{colPend=decodeURIComponent(mcl[1])}catch(e){colPend=mcl[1]}aplicaColPend();return}
+  const mc=/^#cat=(.+)$/.exec(location.hash);if(mc){let nm="";try{nm=decodeURIComponent(mc[1])}catch(e){nm=mc[1]}const c=catList.find(x=>norm(x)===norm(nm));if(c){sel=null;selCats.clear();selCats.add(c);saveCats();try{localStorage.removeItem("cat3d")}catch(e){};$("nov").checked=false;$("foto").checked=false;$("preco").checked=false;$("linha").checked=false;$("q").value="";chips();render();window.scrollTo(0,0)}return}
   const m=/^#m(\d+)$/.exec(location.hash);if(!m)return;const d=D[+m[1]-1];if(!d)return;
   sel=null;selCats.clear();try{localStorage.removeItem("cat3d");localStorage.removeItem("cat3d_cats")}catch(e){};$("nov").checked=false;$("foto").checked=false;$("preco").checked=false;$("linha").checked=false;
   $("q").value="#"+d.id;chips();render();const el=$("m"+d.id);if(el){el.classList.add("hl");el.scrollIntoView({block:"center"})}}
@@ -742,6 +766,32 @@ initCost();
 /* Catálogo público: preços ao vivo vindos das fichas técnicas (Supabase) */
 function linhasPreco(vs){const L=[];(vs||[]).forEach(v=>{if(!v)return;const lab=[v.nome,v.preco_desc].filter((x,i,A)=>x&&A.indexOf(x)===i).join(" – ");
   if(+v.preco>0)L.push((lab?lab+": ":"")+fmtR(+v.preco));(v.alt||[]).filter(a=>a&&+a.preco>0).forEach(a=>L.push((a.desc?a.desc+": ":"")+fmtR(+a.preco)))});return L}
+/* Coleções no catálogo dos clientes */
+function colIdsP(c){return(Array.isArray(c&&c.itens)?c.itens:[]).map(Number).filter(n=>D[n-1]&&!D[n-1].rm)}
+function fotoCol(d){const X=extraDe(d),cv=X.capa||(!X.orig?X.md.find(m=>m.tipo==="img"):null);return cv?(cv.th||cv.u):X.orig?TH(d):""}
+function capaCol(c){if(c.capa)return c.capa;const d=colIdsP(c).map(n=>D[n-1]).find(hasFoto);return d?fotoCol(d):""}
+function updColArea(){const el=$("colArea");if(!el)return null;
+  const L=COLP.list.filter(c=>colIdsP(c).length),c=colSel?L.find(x=>x.id===colSel):null;
+  if(colSel&&!c&&COLP.ok){colSel=null;try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
+  if(c){const n=colIdsP(c).length,cv=capaCol(c);el.hidden=false;el.className="colbanner";
+    el.innerHTML=`${cv?`<img alt="" src="${esc(cv)}">`:`<i></i>`}<div class="cbt"><span>Coleção</span><b>${esc(String(c.nome||""))}</b><small>${n} ${n===1?"item":"itens"}${c.descricao?` · ${esc(String(c.descricao))}`:""}</small></div><div class="cbb"><button type="button" data-a="todos">← Todo o catálogo</button><button type="button" data-a="share">Compartilhar</button></div>`;
+    el.onclick=async e=>{const b=e.target.closest("button[data-a]");if(!b)return;
+      if(b.dataset.a==="todos")fechaColecao();
+      else{const url=PUB+"#col="+c.id,text=`Veja a coleção ${c.nome} do catálogo 3B Soluções Criativas`;
+        if(navigator.share){try{await navigator.share({title:c.nome,text,url});return}catch(err){if(err&&err.name==="AbortError")return}}
+        try{await navigator.clipboard.writeText(text+"\n"+url);showToast("Link copiado! Cole no WhatsApp.")}catch(err){showToast("Copie o texto abaixo e cole no WhatsApp:",text+"\n"+url)}}};
+    return new Set(colIdsP(c))}
+  if(!L.length){el.hidden=true;el.innerHTML="";return null}
+  el.hidden=false;el.className="colstrip";
+  el.innerHTML=`<h2>Coleções</h2><div class="colrow">${L.map(x=>{const n=colIdsP(x).length,cv=capaCol(x);return`<button type="button" class="colc" data-c="${esc(x.id)}">${cv?`<img loading="lazy" alt="" src="${esc(cv)}">`:`<i></i>`}<span><b>${esc(String(x.nome||""))}</b><small>${n} ${n===1?"item":"itens"}</small></span></button>`}).join("")}</div>`;
+  el.onclick=e=>{const b=e.target.closest("button[data-c]");if(b)abreColecao(b.dataset.c)};
+  return null}
+function abreColecao(id){colSel=id;sel=null;selCats.clear();try{saveCats();localStorage.removeItem("cat3d")}catch(e){};$("nov").checked=false;$("foto").checked=false;$("preco").checked=false;$("linha").checked=false;$("q").value="";
+  try{history.replaceState(null,"","#col="+encodeURIComponent(id))}catch(e){}chips();render();window.scrollTo(0,0)}
+function fechaColecao(){colSel=null;try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}render();window.scrollTo(0,0)}
+function aplicaColPend(){if(!colPend)return;if(!COLP.ok)return;const c=COLP.list.find(x=>x.id===colPend&&colIdsP(x).length);colPend=null;if(c)abreColecao(c.id)}
+if(PUBLIC&&!local){(async()=>{try{const r=await fetch("https://ynxjuziprxtvbupnyvgr.supabase.co/rest/v1/colecoes_publico?select=id,nome,descricao,capa,itens,ordem&order=ordem.asc,nome.asc&limit=200",{headers:{apikey:"sb_publishable_jQoOUi-DDrvMxJbPy96Dog_NIY6zJna"}});
+  if(!r.ok)return;const j=await r.json();if(!Array.isArray(j))return;COLP.list=j;COLP.ok=true;aplicaColPend();render()}catch(e){}})()}
 if(PUBLIC&&!local){(async()=>{try{
   const B="https://ynxjuziprxtvbupnyvgr.supabase.co/rest/v1/catalogo_publico?select=",H={headers:{apikey:"sb_publishable_jQoOUi-DDrvMxJbPy96Dog_NIY6zJna"}};
   const pega=async c=>{let all=[];for(let o=0;;o+=1000){const r=await fetch(B+c+"&order=id&limit=1000&offset="+o,H);if(!r.ok)return o?all:null;const j=await r.json();if(!Array.isArray(j))return null;all=all.concat(j);if(j.length<1000)return all}};
