@@ -450,6 +450,7 @@ function render(){
   let r=D.filter(d=>!d.rm&&(!colSet||colSet.has(d.id))&&(!sel||d.c===sel)&&(!selCats.size||selCats.has(d.c))&&(!nov||d.new)&&(!foto||hasFoto(d))&&(!preco||precosDe(d).v)&&(!linha||d.pl)&&costFilter(d)&&terms.every(t=>/^#\d+$/.test(t)?d.id===+t.slice(1):d.k.includes(t)));
   r=ord==="az"?r.sort((a,b)=>a.n.localeCompare(b.n,"pt")):r.sort((a,b)=>a.c.localeCompare(b.c,"pt")||a.n.localeCompare(b.n,"pt"));
   {const com=r.filter(d=>precosDe(d).v);if(com.length)r=com.concat(r.filter(d=>!precosDe(d).v))}
+  if(colSet){const kk=r.filter(d=>d.kit);if(kk.length&&kk.length<r.length)r=kk.concat(r.filter(d=>!d.kit))}/* coleção: kits e itens compostos primeiro */
   $("count").textContent=PUBLIC?(r.length?(selCats.size||terms.length||nov||foto||preco?`${r.length} ${r.length===1?"item encontrado":"itens encontrados"}`:""):""):`${r.length} de ${NV} modelos`;
   $("empty").hidden=r.length>0;
   const frag=document.createDocumentFragment();
@@ -798,7 +799,8 @@ if(PUBLIC&&!local){(async()=>{try{
   try{const ex=await pega("id,nome,categoria,altura,largura,comprimento,profundidade,novidade&id=gt."+D.length);if(ex&&ex.length&&addExtras(ex)){try{chips()}catch(e){}}}catch(e){}
   try{const r=await fetch("https://ynxjuziprxtvbupnyvgr.supabase.co/rest/v1/catalogo_marcas?select=id,novidade,produto_linha&limit=2000",H);if(r.ok){const j=await r.json();if(Array.isArray(j))j.forEach(x=>{const d=D[x.id-1];if(d&&!d.ex){d.new=x.novidade?1:0;d.pl=x.produto_linha?1:0}})}}catch(e){}
   try{const r=await fetch("https://ynxjuziprxtvbupnyvgr.supabase.co/rest/v1/catalogo_removidos?select=id&limit=1000",H);if(r.ok){const j=await r.json();if(Array.isArray(j)&&j.length){j.forEach(x=>{if(D[x.id-1])D[x.id-1].rm=1});recount();try{chips()}catch(e){}}}}catch(e){}
-  let rows=await pega("id,nome,preco,preco_desc,alt,descricao,midias,capa,vars");
+  let rows=await pega("id,nome,preco,preco_desc,alt,descricao,midias,capa,vars,kit");
+  if(!rows)rows=await pega("id,nome,preco,preco_desc,alt,descricao,midias,capa,vars");
   if(!rows)rows=await pega("id,nome,preco,preco_desc,alt,descricao,midias,capa");
   if(!rows)rows=await pega("id,preco,preco_desc,alt");
   if(!rows)return;
@@ -806,7 +808,7 @@ if(PUBLIC&&!local){(async()=>{try{
     if(Array.isArray(x.vars)){const L=linhasPreco(x.vars);if(L.length){d.v=L[0];d.va=L.slice(1);if(!d.va.length)delete d.va}else{delete d.v;delete d.va}}
     else{if(p>0)d.v=(x.preco_desc?x.preco_desc+": ":"")+fmtR(p);else delete d.v;
     const va=(x.alt||[]).filter(a=>a&&+a.preco>0).map(a=>(a.desc?a.desc+": ":"")+fmtR(+a.preco));d.va=va;if(!va.length)delete d.va}
-    if(x.nome)renomeia(d,x.nome);if(x.descricao!=null){d.dsc=x.descricao;idxK(d)}if(Array.isArray(x.midias)&&x.midias.length)d.md=x.midias;if(x.capa)d.capa=x.capa});
+    if(x.kit)d.kit=1;else delete d.kit;if(x.nome)renomeia(d,x.nome);if(x.descricao!=null){d.dsc=x.descricao;idxK(d)}if(Array.isArray(x.midias)&&x.midias.length)d.md=x.midias;if(x.capa)d.capa=x.capa});
   render()}catch(e){}})()}
 
 /* ===== Gestão: menu lateral (Catálogo, Insumos, Pedidos) e categorias na vertical ===== */
